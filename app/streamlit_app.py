@@ -39,6 +39,59 @@ ACTION_LABELS = {
 }
 STATUS_LABELS = {"pending_approval": "Waiting for approval", "executed": "Completed", "ignored": "Closed"}
 
+_CUSTOM_CSS = """
+<style>
+    .stApp { background-color: #f8fafc; }
+    .block-container { padding-top: 1.75rem; padding-bottom: 2.5rem; max-width: 1220px; }
+    h1 { font-weight: 700; letter-spacing: -0.025em; color: #0f172a; margin-bottom: 0.15rem !important; }
+    h2, h3 { font-weight: 600; letter-spacing: -0.015em; color: #0f172a; }
+    .fs-status-bar {
+        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+        gap: 0.75rem; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px;
+        padding: 0.65rem 1rem; margin: 0.75rem 0 1.25rem 0; font-size: 0.875rem; color: #334155;
+    }
+    .fs-pill {
+        display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 600;
+        padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.8rem;
+    }
+    .fs-pill-ok { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+    .fs-pill-warn { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
+    .fs-pill-high { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+    .fs-kpi-card {
+        background: #ffffff; border: 1px solid #e2e8f0; border-top: 3px solid #17645d;
+        border-radius: 10px; padding: 0.9rem 1rem; margin-bottom: 0.5rem;
+    }
+    .fs-kpi-card.warn { border-top-color: #d97706; }
+    .fs-kpi-card.neutral { border-top-color: #64748b; }
+    .fs-kpi-label { font-size: 0.78rem; font-weight: 600; text-transform: uppercase;
+                    letter-spacing: 0.04em; color: #64748b; margin-bottom: 0.25rem; }
+    .fs-kpi-value { font-size: 1.55rem; font-weight: 700; color: #0f172a; line-height: 1.2; }
+    .fs-kpi-sub { font-size: 0.8rem; color: #475569; margin-top: 0.2rem; }
+    .stTabs [data-baseweb="tab-list"] {
+        gap: 0.25rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 0;
+    }
+    .stTabs [data-baseweb="tab"] {
+        background: transparent; border-radius: 6px 6px 0 0; padding: 0.5rem 0.9rem;
+        font-weight: 500; color: #475569;
+    }
+    .stTabs [aria-selected="true"] {
+        color: #17645d !important; font-weight: 600 !important;
+        border-bottom: 2px solid #17645d !important;
+    }
+</style>
+"""
+
+
+def _kpi_card(label: str, value: str, sub: str = "", tone: str = "") -> str:
+    cls = f"fs-kpi-card {tone}".strip()
+    sub_html = f'<div class="fs-kpi-sub">{sub}</div>' if sub else ""
+    return (
+        f'<div class="{cls}">'
+        f'<div class="fs-kpi-label">{label}</div>'
+        f'<div class="fs-kpi-value">{value}</div>'
+        f'{sub_html}</div>'
+    )
+
 @st.cache_data(show_spinner=False)
 def tables(data_mtime: int, predictions_mtime: int) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Load regenerated files after their modification times change."""
@@ -58,11 +111,13 @@ def overview(frame: pd.DataFrame) -> None:
     st.subheader("How is the demo fleet doing?")
     st.caption(f"{start:%d %b %Y} to {end:%d %b %Y} UTC. Each server reports six measurements every five minutes.")
     cols = st.columns(4)
-    cols[0].metric("Servers", f"{frame.server_id.nunique():,}")
-    cols[1].metric("Customers", f"{frame.customer_id.nunique():,}")
-    cols[2].metric("Total check-ins", f"{len(frame):,}")
-    cols[3].metric("Check-ins with a simulated fault", f"{len(anomalies):,}",
-                   delta=f"{frame.is_anomaly.mean():.2%} of check-ins", delta_color="off")
+    cols[0].markdown(_kpi_card("Servers", f"{frame.server_id.nunique():,}", "Active in demo"), unsafe_allow_html=True)
+    cols[1].markdown(_kpi_card("Customers", f"{frame.customer_id.nunique():,}", "Simulated tenants", "neutral"), unsafe_allow_html=True)
+    cols[2].markdown(_kpi_card("Total check-ins", f"{len(frame):,}", "5-min intervals", "neutral"), unsafe_allow_html=True)
+    cols[3].markdown(
+        _kpi_card("Simulated faults", f"{len(anomalies):,}", f"{frame.is_anomaly.mean():.2%} of check-ins", "warn"),
+        unsafe_allow_html=True,
+    )
 
     left, right = st.columns([3, 2])
     for col, key, title in [(left, "anomaly_type", "Which problems showed up?"),
@@ -259,6 +314,7 @@ def observability() -> None:
 
 def main() -> None:
     st.set_page_config(page_title=PROJECT_NAME, layout="wide")
+    st.markdown(_CUSTOM_CSS, unsafe_allow_html=True)
     st.title(PROJECT_NAME)
     st.caption("See how your demo servers are doing, understand alerts, and practice responding to incidents.")
     client = GroqClient(component="dashboard")
@@ -274,6 +330,20 @@ def main() -> None:
         st.info("Prepare demo artifacts with make data and make train.")
         return
     frame, predictions = tables(DATA_PATH.stat().st_mtime_ns, predictions_path.stat().st_mtime_ns)
+    totals = fleet_calculations()
+    fault_count = int(frame.is_anomaly.sum())
+    pill_cls = "fs-pill-warn" if fault_count else "fs-pill-ok"
+    pill_text = f"● {fault_count:,} simulated fault check-ins" if fault_count else "● All systems normal"
+    mode_text = "Live Groq" if client.mode == "groq" else "Offline Demo"
+    st.markdown(
+        f'<div class="fs-status-bar">'
+        f'<div><span class="fs-pill {pill_cls}">{pill_text}</span></div>'
+        f'<div><strong>Fleet:</strong> {frame.server_id.nunique():,} demo servers &nbsp;·&nbsp; '
+        f'<strong>Planned scale:</strong> {SERVERS:,} servers ({totals["readings_per_day"]:,} readings/day) &nbsp;·&nbsp; '
+        f'<strong>Mode:</strong> {mode_text}</div>'
+        f'</div>',
+        unsafe_allow_html=True,
+    )
     names = ["Fleet Overview", "Anomaly Explorer", "Incident Assistant", "Agent Actions",
              "Model Evaluation", "Safety and Observability"]
     tabs = st.tabs(names)
