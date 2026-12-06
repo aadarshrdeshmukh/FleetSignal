@@ -45,5 +45,5 @@ def test_api_and_dashboard(tmp_path, monkeypatch):
     assert [tab.label for tab in view.tabs] == [
         "Fleet Overview", "Anomaly Explorer", "Incident Assistant", "Agent Actions",
         "Model Evaluation", "Safety and Observability"]
-    next(button for button in view.button if button.label == "Inject malicious log line").click().run()
+    next(button for button in view.button if button.label == "Test with a malicious log line").click().run()
     assert any("prompt_injection" in item.value for item in view.error)
