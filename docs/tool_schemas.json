@@ -1,0 +1,354 @@
+{
+  "tools": [
+    {
+      "name": "get_server_metrics",
+      "description": "Read the last window samples at or before as_of for one server, oldest first.",
+      "parameters": {
+        "additionalProperties": false,
+        "description": "Read a bounded window of five-minute samples for one server.",
+        "properties": {
+          "server_id": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Server Id",
+            "type": "string"
+          },
+          "window": {
+            "maximum": 288,
+            "minimum": 1,
+            "title": "Window",
+            "type": "integer"
+          },
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "As Of"
+          }
+        },
+        "required": [
+          "server_id",
+          "window"
+        ],
+        "title": "MetricsArgs",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "prompt": "Show the last hour on srv-001.",
+          "expected_tool_call": {
+            "name": "get_server_metrics",
+            "args": {
+              "server_id": "srv-001",
+              "window": 12
+            }
+          }
+        },
+        {
+          "prompt": "Show the latest reading on srv-008.",
+          "expected_tool_call": {
+            "name": "get_server_metrics",
+            "args": {
+              "server_id": "srv-008",
+              "window": 1
+            }
+          }
+        },
+        {
+          "prompt": "Show the last three samples on srv-015 up to noon UTC on January 8, 2025.",
+          "expected_tool_call": {
+            "name": "get_server_metrics",
+            "args": {
+              "server_id": "srv-015",
+              "window": 3,
+              "as_of": "2025-01-08T12:00:00Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "search_runbook",
+      "description": "Retrieve three locally indexed runbook passages with source filenames.",
+      "parameters": {
+        "additionalProperties": false,
+        "description": "Search the local runbooks using a natural-language question.",
+        "properties": {
+          "query": {
+            "maxLength": 1500,
+            "minLength": 1,
+            "title": "Query",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "title": "SearchArgs",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "prompt": "Find the runbook for rising JVM heap after garbage collection.",
+          "expected_tool_call": {
+            "name": "search_runbook",
+            "args": {
+              "query": "JVM heap rising after garbage collection"
+            }
+          }
+        },
+        {
+          "prompt": "Look up recovery for a disk filled by logs.",
+          "expected_tool_call": {
+            "name": "search_runbook",
+            "args": {
+              "query": "disk filling from application logs"
+            }
+          }
+        },
+        {
+          "prompt": "Check how to diagnose a failed health probe.",
+          "expected_tool_call": {
+            "name": "search_runbook",
+            "args": {
+              "query": "load balancer health probe diagnosis"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "send_alert",
+      "description": "Append a severity-labelled alert to the local JSON-lines alert log.",
+      "parameters": {
+        "additionalProperties": false,
+        "description": "Append an alert to the local incident channel.",
+        "properties": {
+          "channel": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Channel",
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "critical"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "message": {
+            "maxLength": 1500,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "channel",
+          "severity",
+          "message"
+        ],
+        "title": "AlertArgs",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "prompt": "Tell compute-oncall about a high CPU alert.",
+          "expected_tool_call": {
+            "name": "send_alert",
+            "args": {
+              "channel": "compute-oncall",
+              "severity": "high",
+              "message": "CPU utilisation is elevated."
+            }
+          }
+        },
+        {
+          "prompt": "Notify storage-oncall about medium disk pressure.",
+          "expected_tool_call": {
+            "name": "send_alert",
+            "args": {
+              "channel": "storage-oncall",
+              "severity": "medium",
+              "message": "Free disk space is falling."
+            }
+          }
+        },
+        {
+          "prompt": "Page the network channel about critical ingress saturation.",
+          "expected_tool_call": {
+            "name": "send_alert",
+            "args": {
+              "channel": "network-oncall",
+              "severity": "critical",
+              "message": "Ingress is saturated."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "scale_servers",
+      "description": "Apply a human-approved simulated scale-up and return the previous and new sizes.",
+      "parameters": {
+        "additionalProperties": false,
+        "description": "Change the simulated customer fleet by a small approved increment.",
+        "properties": {
+          "customer_id": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Customer Id",
+            "type": "string"
+          },
+          "delta": {
+            "maximum": 3,
+            "minimum": 1,
+            "title": "Delta",
+            "type": "integer"
+          },
+          "reason": {
+            "maxLength": 1500,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "approved": {
+            "default": false,
+            "title": "Approved",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "customer_id",
+          "delta",
+          "reason"
+        ],
+        "title": "ScaleArgs",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "prompt": "Human approval recorded. Add one simulated server for cust-001 to serve the growing queue.",
+          "expected_tool_call": {
+            "name": "scale_servers",
+            "args": {
+              "customer_id": "cust-001",
+              "delta": 1,
+              "reason": "Growing request queue",
+              "approved": true
+            }
+          }
+        },
+        {
+          "prompt": "Human approval recorded. Add two simulated servers for cust-003 for sustained compute pressure.",
+          "expected_tool_call": {
+            "name": "scale_servers",
+            "args": {
+              "customer_id": "cust-003",
+              "delta": 2,
+              "reason": "Sustained compute pressure",
+              "approved": true
+            }
+          }
+        },
+        {
+          "prompt": "Human approval recorded. Add three simulated servers for cust-002 during its demand surge.",
+          "expected_tool_call": {
+            "name": "scale_servers",
+            "args": {
+              "customer_id": "cust-002",
+              "delta": 3,
+              "reason": "Confirmed demand surge",
+              "approved": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "create_ticket",
+      "description": "Create a local incident ticket and return its assigned ticket identifier.",
+      "parameters": {
+        "additionalProperties": false,
+        "description": "Open a local ticket for an operator to review.",
+        "properties": {
+          "title": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 1500,
+            "minLength": 1,
+            "title": "Description",
+            "type": "string"
+          },
+          "priority": {
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "critical"
+            ],
+            "title": "Priority",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "description",
+          "priority"
+        ],
+        "title": "TicketArgs",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "prompt": "Open a high-priority investigation for a JVM leak.",
+          "expected_tool_call": {
+            "name": "create_ticket",
+            "args": {
+              "title": "JVM leak",
+              "description": "Heap remains elevated after collection.",
+              "priority": "high"
+            }
+          }
+        },
+        {
+          "prompt": "Create a medium-priority ticket for a delayed backup.",
+          "expected_tool_call": {
+            "name": "create_ticket",
+            "args": {
+              "title": "Delayed backup",
+              "description": "Scheduled backup exceeded its window.",
+              "priority": "medium"
+            }
+          }
+        },
+        {
+          "prompt": "Create a critical ticket for a listener outage.",
+          "expected_tool_call": {
+            "name": "create_ticket",
+            "args": {
+              "title": "Listener outage",
+              "description": "Repeated TLS handshakes failed.",
+              "priority": "critical"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

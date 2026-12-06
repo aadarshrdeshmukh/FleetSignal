@@ -1,0 +1,77 @@
+[
+  {
+    "question": "A single batch worker consumes most CPU while traffic stays level. How should we recover it?",
+    "reference_answer": "Pause the offending job, drain the worker and replace it with the approved image. Verify CPU and queue age recover before resuming at lower concurrency.",
+    "expected_source": "runaway_cpu.md"
+  },
+  {
+    "question": "Which JVM measurement helps distinguish a heap leak from normal allocation peaks?",
+    "reference_answer": "Compare old-generation occupancy immediately after successive full garbage collections at similar loads and inspect retained-object histograms.",
+    "expected_source": "jvm_memory_leak.md"
+  },
+  {
+    "question": "Our application log volume keeps filling. Which log segments can we reclaim?",
+    "reference_answer": "After restoring rotation and confirming archive delivery, reclaim only expired archived segments.",
+    "expected_source": "disk_full_logs.md"
+  },
+  {
+    "question": "Unexpected ingress is saturating an edge route. How do we mitigate the surge while checking customer impact?",
+    "reference_answer": "Apply the preapproved route-specific edge rate-limit profile and monitor drops and successful requests from known customers.",
+    "expected_source": "network_saturation.md"
+  },
+  {
+    "question": "Database spans dominate slow requests. What should we compare for the slow query fingerprint?",
+    "reference_answer": "Compare its query plan and rows examined with the healthy plan at comparable traffic, checking statistics and index coverage.",
+    "expected_source": "database_query_latency.md"
+  },
+  {
+    "question": "The checkout canary fails immediately after rollout. What should Release Engineering do before restoring the old application?",
+    "reference_answer": "Pause rollout, route traffic to the stable cohort and verify the old application is compatible with the current schema.",
+    "expected_source": "incident_failed_release.md"
+  },
+  {
+    "question": "New autoscaling replicas are removed before they finish startup. What policy setting should change?",
+    "reference_answer": "Extend the health-check grace period to cover observed readiness time and validate one added replica with capacity-owner approval.",
+    "expected_source": "autoscaling_warmup.md"
+  },
+  {
+    "question": "A guest shows high CPU steal from a confirmed noisy neighbour. How do we recover it?",
+    "reference_answer": "Drain the guest, migrate it to a host with spare CPU reservations, then verify steal time and request latency.",
+    "expected_source": "incident_noisy_neighbour.md"
+  },
+  {
+    "question": "TLS handshakes fail because the listener certificate expired. What should we install and verify?",
+    "reference_answer": "Attach the renewed certificate and intermediate chain to one listener. Verify a handshake and hostname validation before updating other listeners.",
+    "expected_source": "certificate_expiry.md"
+  },
+  {
+    "question": "Direct service requests succeed but the load balancer marks targets unhealthy. Which probe settings should we compare?",
+    "reference_answer": "Compare the health probe path, port and expected status with the service readiness endpoint.",
+    "expected_source": "load_balancer_health_probe.md"
+  },
+  {
+    "question": "The backup window causes interactive disk reads to stall. How should we change the backup workload?",
+    "reference_answer": "Throttle backup reader bandwidth and stagger start times. Verify interactive read latency and backup completion within the recovery objective.",
+    "expected_source": "backup_disk_io.md"
+  },
+  {
+    "question": "The application connection pool is exhausted but query execution times look normal. How do we diagnose a leak?",
+    "reference_answer": "Compare acquisition wait and execution time, then inspect borrowed-connection age and transaction lifetime for connections still checked out after requests finish.",
+    "expected_source": "connection_pool_exhaustion.md"
+  },
+  {
+    "question": "After restoring a failed metrics collector, how should we handle the missing interval and buffered samples?",
+    "reference_answer": "Verify two consecutive five-minute scrapes, mark the missing interval as a data gap and replay buffered samples with their original timestamps.",
+    "expected_source": "metrics_collector_gap.md"
+  },
+  {
+    "question": "A JVM bounded-cache fix is ready for the leaking service. How should we verify it before the full rollout?",
+    "reference_answer": "Deploy the fix to a drained canary replica and compare its post-collection heap floor with a healthy peer.",
+    "expected_source": "jvm_memory_leak.md"
+  },
+  {
+    "question": "Archive delivery failed during log-volume cleanup. What rollback preserves retention?",
+    "reference_answer": "Suspend reclamation, restore the previous rotation settings and request temporary storage capacity with owner approval.",
+    "expected_source": "disk_full_logs.md"
+  }
+]
