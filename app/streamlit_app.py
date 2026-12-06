@@ -171,9 +171,14 @@ def incident_assistant(frame: pd.DataFrame, predictions: pd.DataFrame) -> None:
     if hits.empty:
         st.info("The autoencoder found no unusual readings during the evaluation period.")
         return
-    choices = list(hits[["server_id", "timestamp"]].itertuples(index=False, name=None))
-    server, time = st.selectbox("Server and alert time", choices,
-                                format_func=lambda row: f"{row[0]} · {row[1]:%d %b %Y, %H:%M} UTC")
+    hits = hits.merge(frame[["server_id", "timestamp", "anomaly_type"]], on=["server_id", "timestamp"], how="left")
+    choices = list(hits[["server_id", "timestamp", "anomaly_type"]].itertuples(index=False, name=None))
+    selected = st.selectbox(
+        "Choose an alert to inspect",
+        choices,
+        format_func=lambda row: f"{FAULT_LABELS.get(row[2], 'Unusual activity')} on {row[0]} · {row[1]:%d %b %Y, %H:%M} UTC",
+    )
+    server, time, _ = selected
     identifier = (server, time)
     if st.button("Explain this alert", type="primary"):
         with st.spinner("Checking the server’s readings and looking up troubleshooting guidance…"):
@@ -183,15 +188,24 @@ def incident_assistant(frame: pd.DataFrame, predictions: pd.DataFrame) -> None:
             report = summarize(event)
             primary = max(event["deviations"], key=lambda name: abs(event["deviations"][name]))
             evidence = ask("How should we remediate " + TOPICS[primary] + "?")
-            st.session_state["incident"] = (identifier, report, evidence)
+            st.session_state["incident"] = (identifier, report, evidence, event)
     if (saved := st.session_state.get("incident")) and saved[0] == identifier:
-        _, report, evidence = saved
+        _, report, evidence, event = saved
         st.subheader(f"What changed · {report.severity.title()} severity")
         st.write(report.summary)
         st.markdown("**What might have caused it**")
         st.write(report.likely_cause)
         st.markdown("**What to check next**")
         st.write(report.recommended_action)
+        deviations = event.get("deviations", {})
+        if deviations:
+            top = sorted(deviations.items(), key=lambda item: abs(item[1]), reverse=True)[:3]
+            details = ", ".join(
+                f"{METRIC_LABELS.get(name, name)} ({'higher' if val > 0 else 'lower'} than usual by {abs(val):.1f}×)"
+                for name, val in top if abs(val) >= 0.5
+            )
+            if details:
+                st.caption(f"Biggest shifts noticed: {details}.")
         metrics = ", ".join(METRIC_LABELS.get(metric, metric) for metric in report.impacted_metrics)
         if metrics:
             st.caption(f"Measurements affected · {metrics}")
